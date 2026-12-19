@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>讓AI解決我的生活大小事_林雅慧LINE貼圖裁切器</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #06C755;
+            --primary-hover: #05a847;
+            --secondary-color: #2c3e50;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --border-color: #e0e0e0;
+        }
+
+        /* 修正：原本誤寫為 - { */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #333;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background-color: var(--secondary-color);
+            color: #ffffff;
+            padding: 18px 30px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            max-width: 1400px;
+            width: 100%;
+            margin: 25px auto;
+            padding: 0 20px;
+            gap: 25px;
+        }
+
+        .left-panel {
+            flex: 0 0 340px;
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            height: fit-content;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-group label.title {
+            font-weight: bold;
+            font-size: 1rem;
+            color: var(--secondary-color);
+            border-left: 4px solid var(--primary-color);
+            padding-left: 10px;
+        }
+
+        .file-upload-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #3498db;
+            color: white;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .file-upload-btn:hover,
+        .file-upload-btn.dragover {
+            background-color: #2980b9;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .grid-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .grid-option {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .grid-option:hover {
+            border-color: var(--primary-color);
+            background-color: #f0fdf4;
+        }
+
+        .grid-option input[type="radio"] {
+            margin-right: 10px;
+            accent-color: var(--primary-color);
+            transform: scale(1.2);
+        }
+
+        .tolerance-box {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .tolerance-box select,
+        .tolerance-box input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary-color);
+        }
+
+        .tolerance-box select {
+            padding: 6px 8px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            background: #fff;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:disabled {
+            background-color: #ccc !important;
+            cursor: not-allowed;
+        }
+
+        .btn-zip {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .btn-zip:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-all {
+            background-color: #e67e22;
+            color: white;
+        }
+
+        .btn-all:hover:not(:disabled) {
+            background-color: #d35400;
+        }
+
+        .info-note {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.5;
+            background: #fdf6ec;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #faecd8;
+        }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .preview-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .preview-card h2 {
+            font-size: 1.15rem;
+            color: var(--secondary-color);
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .preview-card h2 span {
+            font-size: 0.85rem;
+            color: #888;
+            font-weight: normal;
+        }
+
+        .original-preview-box {
+            width: 100%;
+            min-height: 150px;
+            max-height: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #fafafa;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        .original-preview-box img {
+            max-width: 100%;
+            max-height: 380px;
+            object-fit: contain;
+        }
+
+        .placeholder-text {
+            color: #999;
+            font-size: 0.95rem;
+        }
+
+        .sliced-grid {
+            display: grid;
+            gap: 12px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .sliced-item {
+            background-image:
+                linear-gradient(45deg, #e0e0e0 25%, transparent 25%),
+                linear-gradient(-45deg, #e0e0e0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e0e0e0 75%),
+                linear-gradient(-45deg, transparent 75%, #e0e0e0 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            background-color: #ffffff;
+            border: 1px solid #d0d0d0;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sliced-item canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .badge {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            background: rgba(0,0,0,0.65);
+            color: white;
+            font-size: 0.75rem;
+            padding: 2px 7px;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+            }
+            .left-panel {
+                flex: none;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>讓AI解決我的生活大小事_林雅慧LINE貼圖裁切器</h1>
+    </header>
+
+    <div class="container">
+        <aside class="left-panel">
+            <div class="control-group">
+                <label class="title">1. 選擇貼圖原圖</label>
+                <label for="imageUpload" class="file-upload-btn" id="uploadLabel">
+                    📁 上傳或拖曳圖片
+                </label>
+                <input type="file" id="imageUpload" accept="image/png, image/jpeg, image/webp">
+            </div>
+
+            <div class="control-group">
+                <label class="title">2. 切割張數（依原始尺寸平均切割）</label>
+                <div class="grid-options">
+                    <label class="grid-option">
+                        <input type="radio" name="gridCount" value="2">
+                        <span><strong>4格</strong> (欄 2 格 × 列 2 格)</span>
+                    </label>
+                    <label class="grid-option">
+                        <input type="radio" name="gridCount" value="3">
+                        <span><strong>9格</strong> (欄 3 格 × 列 3 格)</span>
+                    </label>
+                    <label class="grid-option">
+                        <input type="radio" name="gridCount" value="4" checked>
+                        <span><strong>16格</strong> (欄 4 格 × 列 4 格)</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label class="title">3. 綠幕去背設定 (#00FF00)</label>
+                <div class="tolerance-box">
+                    <label for="keyModeSelect">去背模式：</label>
+                    <select id="keyModeSelect">
+                        <option value="flood" selected>智慧邊緣去背（保留角色綠色細節）</option>
+                        <option value="global">全域去綠（連內部封閉綠塊也移除）</option>
+                    </select>
+                    <div style="display: flex; justify-content: space-between; margin-top: 4px;">
+                        <span>相近綠色容差值：</span>
+                        <strong id="toleranceValue">80</strong>
+                    </div>
+                    <input type="range" id="toleranceSlider" min="10" max="150" value="80">
+                    <div style="font-size: 0.78rem; color: #777;">
+                        數值越高，去除的相近綠色範圍越大
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label class="title">4. 匯出與下載</label>
+                <button id="downloadZipBtn" class="btn btn-zip" disabled>
+                    📦 下載 ZIP 壓縮檔
+                </button>
+                <button id="downloadAllBtn" class="btn btn-all" disabled>
+                    🖼️ 下載所有圖片 (個別PNG)
+                </button>
+                <div class="info-note">
+                    <strong>ZIP 壓縮檔內容包含：</strong><br>
+                    - 切割後所有貼圖（各 320 × 320 px）<br>
+                    - <code>main.png</code>（第1張圖，240 × 240 px）<br>
+                    - <code>tab.png</code>（第1張圖，96 × 74 px）<br><br>
+                    <strong>下載所有圖片：</strong><br>
+                    - 逐張下載 320 × 320 px 去背圖檔（若被瀏覽器攔截，請改用 ZIP 或允許允許多檔下載）。
+                </div>
+            </div>
+        </aside>
+
+        <main class="right-panel">
+            <section class="preview-card">
+                <h2>瀏覽上傳的圖片 <span id="originalSizeText"></span></h2>
+                <div class="original-preview-box" id="originalPreview">
+                    <span class="placeholder-text">尚未上傳圖片，請由左側點擊「上傳或拖曳圖片」</span>
+                </div>
+            </section>
+
+            <section class="preview-card">
+                <h2>切割後的圖片（自動去除 #00FF00 及相近綠色）<span id="slicedCountText"></span></h2>
+                <div class="sliced-grid" id="slicedGrid">
+                    <span class="placeholder-text" style="grid-column: 1 / -1; text-align: center; padding: 30px 0;">
+                        上傳圖片後將自動在此顯示裁切並去背後的貼圖
+                    </span>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const imageUpload = document.getElementById('imageUpload');
+        const uploadLabel = document.getElementById('uploadLabel');
+        const originalPreview = document.getElementById('originalPreview');
+        const originalSizeText = document.getElementById('originalSizeText');
+        const slicedGrid = document.getElementById('slicedGrid');
+        const slicedCountText = document.getElementById('slicedCountText');
+        const downloadZipBtn = document.getElementById('downloadZipBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const toleranceSlider = document.getElementById('toleranceSlider');
+        const toleranceValue = document.getElementById('toleranceValue');
+        const keyModeSelect = document.getElementById('keyModeSelect');
+        const gridRadios = document.querySelectorAll('input[name="gridCount"]');
+
+        let uploadedImage = null;
+        let processedBlobs = [];
+        let renderToken = 0;
+
+        function loadFile(file) {
+            if (!file || !file.type.startsWith('image/')) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    uploadedImage = img;
+                    originalPreview.innerHTML = '';
+                    const previewImg = document.createElement('img');
+                    previewImg.src = event.target.result;
+                    previewImg.alt = '上傳原圖預覽';
+                    originalPreview.appendChild(previewImg);
+                    originalSizeText.textContent = `原始尺寸：${img.naturalWidth} × ${img.naturalHeight} px`;
+                    processAndSliceImage();
+                };
+                img.onerror = () => alert('圖片載入失敗，請確認檔案是否損毀。');
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        imageUpload.addEventListener('change', (e) => loadFile(e.target.files[0]));
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            uploadLabel.addEventListener(evt, (e) => {
+                e.preventDefault();
+                uploadLabel.classList.add('dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            uploadLabel.addEventListener(evt, (e) => {
+                e.preventDefault();
+                uploadLabel.classList.remove('dragover');
+            });
+        });
+        uploadLabel.addEventListener('drop', (e) => {
+            const file = e.dataTransfer.files[0];
+            if (file) loadFile(file);
+        });
+
+        gridRadios.forEach(radio => {
+            radio.addEventListener('change', () => {
+                if (uploadedImage) processAndSliceImage();
+            });
+        });
+
+        keyModeSelect.addEventListener('change', () => {
+            if (uploadedImage) processAndSliceImage();
+        });
+
+        toleranceSlider.addEventListener('input', (e) => {
+            toleranceValue.textContent = e.target.value;
+            if (uploadedImage) processAndSliceImage();
+        });
+
+        async function processAndSliceImage() {
+            if (!uploadedImage) return;
+            const currentToken = ++renderToken;
+
+            const gridDim = parseInt(document.querySelector('input[name="gridCount"]:checked').value, 10);
+            const totalCells = gridDim * gridDim;
+            const tolerance = parseInt(toleranceSlider.value, 10);
+            const mode = keyModeSelect.value;
+
+            slicedGrid.style.gridTemplateColumns = `repeat(${gridDim}, minmax(0, 1fr))`;
+            slicedGrid.innerHTML = '';
+            slicedCountText.textContent = `目前設定：${totalCells} 格 (${gridDim}×${gridDim})，輸出尺寸 320×320 px`;
+            processedBlobs = [];
+            downloadZipBtn.disabled = true;
+            downloadAllBtn.disabled = true;
+
+            const cellWidth = uploadedImage.naturalWidth / gridDim;
+            const cellHeight = uploadedImage.naturalHeight / gridDim;
+            const targetSize = 320;
+            const pad = 12; // 預留些微安全邊距，避免貼圖貼邊
+
+            for (let row = 0; row < gridDim; row++) {
+                for (let col = 0; col < gridDim; col++) {
+                    if (currentToken !== renderToken) return;
+
+                    const index = row * gridDim + col + 1;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetSize;
+                    canvas.height = targetSize;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+                    const sx = col * cellWidth;
+                    const sy = row * cellHeight;
+                    ctx.clearRect(0, 0, targetSize, targetSize);
+
+                    const avail = targetSize - pad * 2;
+                    const scale = Math.min(avail / cellWidth, avail / cellHeight);
+                    const drawW = cellWidth * scale;
+                    const drawH = cellHeight * scale;
+                    const offsetX = (targetSize - drawW) / 2;
+                    const offsetY = (targetSize - drawH) / 2;
+
+                    ctx.drawImage(uploadedImage, sx, sy, cellWidth, cellHeight, offsetX, offsetY, drawW, drawH);
+
+                    removeGreenBackground(ctx, targetSize, targetSize, tolerance, mode);
+
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = 'sliced-item';
+
+                    const badge = document.createElement('span');
+                    badge.className = 'badge';
+                    badge.textContent = String(index).padStart(2, '0');
+
+                    itemDiv.appendChild(canvas);
+                    itemDiv.appendChild(badge);
+                    slicedGrid.appendChild(itemDiv);
+
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    if (currentToken !== renderToken) return;
+
+                    processedBlobs.push({
+                        name: `${String(index).padStart(2, '0')}.png`,
+                        blob,
+                        canvas
+                    });
+                }
+            }
+
+            downloadZipBtn.disabled = false;
+            downloadAllBtn.disabled = false;
+        }
+
+        function isGreenScreenPixel(r, g, b, a, tolerance) {
+            if (a === 0) return false;
+            const dist = Math.sqrt(r * r + (g - 255) * (g - 255) + b * b);
+            const isGreenDominant = g > r + 25 && g > b + 25;
+            return dist <= tolerance * 1.6 || (isGreenDominant && dist <= tolerance * 2.2 && g > 120);
+        }
+
+        function removeGreenBackground(ctx, width, height, tolerance, mode) {
+            const imgData = ctx.getImageData(0, 0, width, height);
+            const data = imgData.data;
+
+            if (mode === 'global') {
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+                    if (isGreenScreenPixel(r, g, b, a, tolerance)) {
+                        data[i + 3] = 0;
+                    } else if (a > 0 && g > r + 20 && g > b + 20) {
+                        const dist = Math.sqrt(r * r + (g - 255) * (g - 255) + b * b);
+                        if (dist <= tolerance * 2.5) {
+                            data[i + 1] = Math.max(r, b);
+                        }
+                    }
+                }
+            } else {
+                // 智慧邊緣去背：從四邊種子做 BFS 漫水填充
+                const visited = new Uint8Array(width * height);
+                const queue = new Int32Array(width * height);
+                let head = 0, tail = 0;
+
+                const pushIfMatch = (x, y) => {
+                    if (x < 0 || x >= width || y < 0 || y >= height) return;
+                    const idx = y * width + x;
+                    if (visited[idx]) return;
+                    const p = idx * 4;
+                    if (isGreenScreenPixel(data[p], data[p + 1], data[p + 2], data[p + 3], tolerance)) {
+                        visited[idx] = 1;
+                        queue[tail++] = idx;
+                    }
+                };
+
+                for (let x = 0; x < width; x++) {
+                    pushIfMatch(x, 0);
+                    pushIfMatch(x, height - 1);
+                }
+                for (let y = 0; y < height; y++) {
+                    pushIfMatch(0, y);
+                    pushIfMatch(width - 1, y);
+                }
+
+                while (head < tail) {
+                    const idx = queue[head++];
+                    const x = idx % width;
+                    const y = (idx - x) / width;
+                    data[idx * 4 + 3] = 0;
+
+                    pushIfMatch(x + 1, y);
+                    pushIfMatch(x - 1, y);
+                    pushIfMatch(x, y + 1);
+                    pushIfMatch(x, y - 1);
+                }
+
+                // 僅對透明區域相鄰的邊緣做去綠溢（despill）
+                for (let y = 1; y < height - 1; y++) {
+                    for (let x = 1; x < width - 1; x++) {
+                        const idx = y * width + x;
+                        const p = idx * 4;
+                        if (data[p + 3] === 0) continue;
+                        const nearTransparent =
+                            data[(idx - 1) * 4 + 3] === 0 ||
+                            data[(idx + 1) * 4 + 3] === 0 ||
+                            data[(idx - width) * 4 + 3] === 0 ||
+                            data[(idx + width) * 4 + 3] === 0;
+                        if (nearTransparent && data[p + 1] > data[p] + 15 && data[p + 1] > data[p + 2] + 15) {
+                            data[p + 1] = Math.max(data[p], data[p + 2]);
+                        }
+                    }
+                }
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        function createResizedBlob(sourceCanvas, targetW, targetH) {
+            return new Promise(resolve => {
+                const canvas = document.createElement('canvas');
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, targetW, targetH);
+
+                const scale = Math.min(targetW / sourceCanvas.width, targetH / sourceCanvas.height);
+                const drawW = sourceCanvas.width * scale;
+                const drawH = sourceCanvas.height * scale;
+                const offsetX = (targetW - drawW) / 2;
+                const offsetY = (targetH - drawH) / 2;
+
+                ctx.drawImage(sourceCanvas, offsetX, offsetY, drawW, drawH);
+                canvas.toBlob(resolve, 'image/png');
+            });
+        }
+
+        downloadZipBtn.addEventListener('click', async () => {
+            if (processedBlobs.length === 0) return;
+
+            downloadZipBtn.disabled = true;
+            const originalText = downloadZipBtn.innerHTML;
+            downloadZipBtn.innerHTML = '⏳ 正在打包 ZIP...';
+
+            try {
+                const zip = new JSZip();
+                processedBlobs.forEach(item => zip.file(item.name, item.blob));
+
+                const firstCanvas = processedBlobs[0].canvas;
+                const mainBlob = await createResizedBlob(firstCanvas, 240, 240);
+                zip.file('main.png', mainBlob);
+
+                const tabBlob = await createResizedBlob(firstCanvas, 96, 74);
+                zip.file('tab.png', tabBlob);
+
+                const content = await zip.generateAsync({ type: 'blob' }, (meta) => {
+                    downloadZipBtn.innerHTML = `⏳ 打包中 ${Math.round(meta.percent)}%`;
+                });
+                saveAs(content, 'LINE貼圖打包_林雅慧.zip');
+            } catch (err) {
+                alert('打包 ZIP 時發生錯誤：' + err.message);
+            } finally {
+                downloadZipBtn.innerHTML = originalText;
+                downloadZipBtn.disabled = false;
+            }
+        });
+
+        downloadAllBtn.addEventListener('click', async () => {
+            if (processedBlobs.length === 0) return;
+
+            downloadAllBtn.disabled = true;
+            const originalText = downloadAllBtn.innerHTML;
+            downloadAllBtn.innerHTML = '⏳ 正在依序下載圖片...';
+
+            for (let i = 0; i < processedBlobs.length; i++) {
+                const item = processedBlobs[i];
+                const url = URL.createObjectURL(item.blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = item.name;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                await new Promise(resolve => setTimeout(resolve, 250));
+            }
+
+            downloadAllBtn.innerHTML = originalText;
+            downloadAllBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>
